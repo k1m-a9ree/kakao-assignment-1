@@ -4,8 +4,21 @@
  */
 
 // 1. 애플리케이션 상태 관리 (State)
-let todos = [];
+const LOCAL_STORAGE_KEY = 'taskflow_todos';
+const LOCAL_STORAGE_DATE_KEY = 'taskflow_selected_date';
+
+const storedTodos = localStorage.getItem(LOCAL_STORAGE_KEY);
+const storedDate = localStorage.getItem(LOCAL_STORAGE_DATE_KEY);
+
+let todos = storedTodos ? JSON.parse(storedTodos).map(todo => ({ ...todo, isEditing: false })) : [];
 let currentFilter = 'all'; // 전체('all'), 진행 중('active'), 완료('completed')
+// 저장된 날짜가 있으면 복원하고, 없으면 오늘 날짜로 시작
+let selectedDate = storedDate ? new Date(storedDate) : new Date();
+
+// 로컬스토리지 동기화 유틸리티
+function saveToLocalStorage() {
+  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(todos));
+}
 
 // 2. DOM 요소 선택자 선언
 const todoForm = document.getElementById('todo-form');
@@ -17,6 +30,8 @@ const emptyState = document.getElementById('empty-state');
 const currentDateEl = document.getElementById('current-date');
 const toastContainer = document.getElementById('toast-container');
 const filterTabs = document.getElementById('filter-tabs');
+const prevDateBtn = document.getElementById('prev-date-btn');
+const nextDateBtn = document.getElementById('next-date-btn');
 
 // 3. 애플리케이션 초기화 함수
 function init() {
@@ -41,21 +56,29 @@ function setupEventListeners() {
 
   // 필터 탭 클릭 이벤트
   filterTabs.addEventListener('click', handleFilterChange);
+
+  // 이전/다음 날짜 이동 버튼 이벤트
+  prevDateBtn.addEventListener('click', handlePrevDate);
+  nextDateBtn.addEventListener('click', handleNextDate);
 }
 
 // 5. 헤더 날짜 표시 업데이트 함수
 function updateHeaderDate() {
-  const today = new Date();
   const options = { 
     month: 'long', 
     day: 'numeric', 
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
+    weekday: 'short'
   };
-  // 한국어 포맷(ko-KR)으로 날짜 변환하여 적용 (예: 6월 3일, 수요일)
-  currentDateEl.textContent = today.toLocaleDateString('ko-KR', options);
+  
+  const today = new Date();
+  const isToday = getFormattedDateKey(selectedDate) === getFormattedDateKey(today);
+  
+  // 한국어 포맷(ko-KR)으로 날짜 변환하여 적용 (예: 오늘, 6월 3일, 수)
+  let formatted = selectedDate.toLocaleDateString('ko-KR', options);
+  if (isToday) {
+    formatted = `오늘, ${formatted}`;
+  }
+  currentDateEl.textContent = formatted;
 }
 
 // 6. 상태 변경에 따른 화면 렌더링 함수
@@ -63,8 +86,13 @@ function render() {
   // 리스트 초기화
   todoList.innerHTML = '';
   
-  // 현재 필터에 맞춰 필터링된 목록 생성
+  const dateKey = getFormattedDateKey(selectedDate);
+  
+  // 현재 선택된 날짜 및 탭 필터에 맞춰 2단계 필터링된 목록 생성
   const filteredTodos = todos.filter(todo => {
+    const matchesDate = todo.date === dateKey;
+    if (!matchesDate) return false;
+    
     if (currentFilter === 'active') return !todo.completed;
     if (currentFilter === 'completed') return todo.completed;
     return true; // 'all'
@@ -85,19 +113,22 @@ function render() {
     emptyState.style.display = 'none';
   }
   
-  // 각 Todo 아이템 렌더링
+  // 각 필터링된 Todo 아이템만 동적으로 렌더링
   filteredTodos.forEach(todo => {
     const todoItem = createTodoItemElement(todo);
     todoList.appendChild(todoItem);
   });
   
+  // 현재 날짜 기준 전체 Todo 목록 추출
+  const dateTodos = todos.filter(todo => todo.date === dateKey);
+  
   // 상단 개수 카운터 업데이트
-  let counterText = `전체 ${todos.length}개`;
+  let counterText = `전체 ${dateTodos.length}개`;
   if (currentFilter === 'active') {
-    const activeCount = todos.filter(todo => !todo.completed).length;
+    const activeCount = dateTodos.filter(todo => !todo.completed).length;
     counterText = `진행 중 ${activeCount}개`;
   } else if (currentFilter === 'completed') {
-    const completedCount = todos.filter(todo => todo.completed).length;
+    const completedCount = dateTodos.filter(todo => todo.completed).length;
     counterText = `완료 ${completedCount}개`;
   }
   todoCounter.textContent = counterText;
@@ -195,15 +226,17 @@ function handleTodoSubmit(e) {
     return;
   }
   
-  // 새 Todo 객체 생성 및 상태 추가
+  // 새 Todo 객체 생성 및 상태 추가 (날짜 정보 함께 저장)
   const newTodo = {
     id: Date.now(), // 고유 ID로 현재 타임스탬프 활용
     text: text,
     completed: false,
-    isEditing: false
+    isEditing: false,
+    date: getFormattedDateKey(selectedDate) // YYYY-MM-DD 형식으로 선택된 날짜 저장
   };
   
   todos.push(newTodo);
+  saveToLocalStorage(); // 로컬스토리지 저장
   todoInput.value = ''; // 입력창 초기화
   todoInput.focus();   // 입력 포커스 유지
   hideValidationError();
@@ -256,6 +289,7 @@ function toggleTodoComplete(id) {
     }
     return todo;
   });
+  saveToLocalStorage(); // 로컬스토리지 저장
   render();
 }
 
@@ -288,6 +322,7 @@ function saveTodoEdit(id, newText) {
     return todo;
   });
   
+  saveToLocalStorage(); // 로컬스토리지 저장
   render();
   showToast('수정이 완료되었습니다.', 'success');
 }
@@ -311,6 +346,7 @@ function deleteTodoItem(id, todoItemElement) {
   // 애니메이션 재생 완료 후 상태 업데이트 및 화면 리렌더링 (300ms)
   todoItemElement.addEventListener('animationend', () => {
     todos = todos.filter(todo => todo.id !== id);
+    saveToLocalStorage(); // 로컬스토리지 저장
     render();
     showToast('할 일이 삭제되었습니다.', 'error');
   }, { once: true });
@@ -408,6 +444,32 @@ function escapeHtml(text) {
     "'": '&#039;'
   };
   return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+}
+
+// 이전 날짜로 이동
+function handlePrevDate() {
+  selectedDate.setDate(selectedDate.getDate() - 1);
+  localStorage.setItem(LOCAL_STORAGE_DATE_KEY, selectedDate.toISOString()); // 날짜 백업
+  updateHeaderDate();
+  render();
+  showToast(`날짜가 ${getFormattedDateKey(selectedDate)}으로 변경되었습니다`, 'success');
+}
+
+// 다음 날짜로 이동
+function handleNextDate() {
+  selectedDate.setDate(selectedDate.getDate() + 1);
+  localStorage.setItem(LOCAL_STORAGE_DATE_KEY, selectedDate.toISOString()); // 날짜 백업
+  updateHeaderDate();
+  render();
+  showToast(`날짜가 ${getFormattedDateKey(selectedDate)}으로 변경되었습니다`, 'success');
+}
+
+// Date 객체를 YYYY-MM-DD 키 형식 문자열로 변환하는 유틸리티
+function getFormattedDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 // 애플리케이션 시작

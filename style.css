@@ -90,7 +90,7 @@ body {
 .todo-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 20px;
 }
@@ -121,7 +121,43 @@ body {
 .header-date {
   font-size: 0.85rem;
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: 600;
+  min-width: 105px;
+  text-align: center;
+}
+
+.date-navigator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-date-nav {
+  background-color: transparent;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-round);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform 0.1s;
+}
+
+.btn-date-nav:hover {
+  background-color: var(--primary-light);
+  color: var(--primary);
+}
+
+.btn-date-nav:active {
+  transform: scale(0.9);
+}
+
+.btn-date-nav svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* 입력 폼 */
