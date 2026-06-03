@@ -27,15 +27,16 @@ const todoList = document.getElementById('todo-list');
 const todoCounter = document.getElementById('todo-counter');
 const validationMsg = document.getElementById('validation-msg');
 const emptyState = document.getElementById('empty-state');
-const currentDateEl = document.getElementById('current-date');
+const headerMonthEl = document.getElementById('header-month');
 const toastContainer = document.getElementById('toast-container');
 const filterTabs = document.getElementById('filter-tabs');
-const prevDateBtn = document.getElementById('prev-date-btn');
-const nextDateBtn = document.getElementById('next-date-btn');
+const weeklyDaysEl = document.getElementById('weekly-days');
+const prevWeekBtn = document.getElementById('prev-week-btn');
+const nextWeekBtn = document.getElementById('next-week-btn');
 
 // 3. 애플리케이션 초기화 함수
 function init() {
-  updateHeaderDate();
+  updateHeaderMonth();
   setupEventListeners();
   render();
 }
@@ -57,28 +58,21 @@ function setupEventListeners() {
   // 필터 탭 클릭 이벤트
   filterTabs.addEventListener('click', handleFilterChange);
 
-  // 이전/다음 날짜 이동 버튼 이벤트
-  prevDateBtn.addEventListener('click', handlePrevDate);
-  nextDateBtn.addEventListener('click', handleNextDate);
+  // 주간 뷰 이전/다음 주 이동 버튼 및 요일 카드 클릭 이벤트
+  prevWeekBtn.addEventListener('click', handlePrevWeek);
+  nextWeekBtn.addEventListener('click', handleNextWeek);
+  weeklyDaysEl.addEventListener('click', handleWeeklyDayClick);
 }
 
-// 5. 헤더 날짜 표시 업데이트 함수
-function updateHeaderDate() {
+// 5. 헤더 년/월 표시 업데이트 함수
+function updateHeaderMonth() {
   const options = { 
-    month: 'long', 
-    day: 'numeric', 
-    weekday: 'short'
+    year: 'numeric',
+    month: 'long'
   };
   
-  const today = new Date();
-  const isToday = getFormattedDateKey(selectedDate) === getFormattedDateKey(today);
-  
-  // 한국어 포맷(ko-KR)으로 날짜 변환하여 적용 (예: 오늘, 6월 3일, 수)
-  let formatted = selectedDate.toLocaleDateString('ko-KR', options);
-  if (isToday) {
-    formatted = `오늘, ${formatted}`;
-  }
-  currentDateEl.textContent = formatted;
+  // 한국어 포맷(ko-KR)으로 년/월 변환하여 적용 (예: 2026년 6월)
+  headerMonthEl.textContent = selectedDate.toLocaleDateString('ko-KR', options);
 }
 
 // 6. 상태 변경에 따른 화면 렌더링 함수
@@ -132,6 +126,9 @@ function render() {
     counterText = `완료 ${completedCount}개`;
   }
   todoCounter.textContent = counterText;
+
+  // 상태나 할 일 개수가 바뀔 때마다 주간 뷰 정보(특히 개수 배지) 동시 갱신
+  renderWeeklyView();
 }
 
 // 7. 개별 Todo DOM 엘리먼트 생성 함수
@@ -446,22 +443,80 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, function(m) { return map[m]; });
 }
 
-// 이전 날짜로 이동
-function handlePrevDate() {
-  selectedDate.setDate(selectedDate.getDate() - 1);
+// 이전 주차로 주간 이동
+function handlePrevWeek() {
+  selectedDate.setDate(selectedDate.getDate() - 7);
   localStorage.setItem(LOCAL_STORAGE_DATE_KEY, selectedDate.toISOString()); // 날짜 백업
-  updateHeaderDate();
+  updateHeaderMonth();
   render();
-  showToast(`날짜가 ${getFormattedDateKey(selectedDate)}으로 변경되었습니다`, 'success');
+  showToast('이전 주로 이동했습니다.', 'success');
 }
 
-// 다음 날짜로 이동
-function handleNextDate() {
-  selectedDate.setDate(selectedDate.getDate() + 1);
+// 다음 주차로 주간 이동
+function handleNextWeek() {
+  selectedDate.setDate(selectedDate.getDate() + 7);
   localStorage.setItem(LOCAL_STORAGE_DATE_KEY, selectedDate.toISOString()); // 날짜 백업
-  updateHeaderDate();
+  updateHeaderMonth();
   render();
-  showToast(`날짜가 ${getFormattedDateKey(selectedDate)}으로 변경되었습니다`, 'success');
+  showToast('다음 주로 이동했습니다.', 'success');
+}
+
+// 주간 요일 카드 클릭 핸들러
+function handleWeeklyDayClick(e) {
+  const card = e.target.closest('.week-day-card');
+  if (!card) return;
+  
+  const dateStr = card.dataset.date;
+  selectedDate = new Date(dateStr);
+  localStorage.setItem(LOCAL_STORAGE_DATE_KEY, selectedDate.toISOString()); // 날짜 백업
+  updateHeaderMonth();
+  render();
+}
+
+// 특정 날짜의 월요일 구하는 함수
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  // 일요일(0)일 경우 -6일 처리, 그 외 요일은 1(월요일) - 요일수 만큼 더함
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(date.setDate(diff));
+}
+
+// 주간 7일 날짜 리스트 및 Todo 개수 배지 동적 렌더링
+function renderWeeklyView() {
+  weeklyDaysEl.innerHTML = '';
+  
+  const monday = getMonday(selectedDate);
+  const todayStr = getFormattedDateKey(new Date());
+  const activeStr = getFormattedDateKey(selectedDate);
+  const dayOfWeekNames = ['월', '화', '수', '목', '금', '토', '일'];
+  
+  for (let i = 0; i < 7; i++) {
+    const currentDay = new Date(monday);
+    currentDay.setDate(monday.getDate() + i);
+    
+    const dateKey = getFormattedDateKey(currentDay);
+    const dateNum = currentDay.getDate();
+    const dayOfWeekName = dayOfWeekNames[i];
+    
+    // 이 날짜의 할 일 개수 계산
+    const todoCount = todos.filter(todo => todo.date === dateKey).length;
+    
+    const isToday = dateKey === todayStr;
+    const isActive = dateKey === activeStr;
+    
+    const card = document.createElement('div');
+    card.className = `week-day-card ${isToday ? 'today' : ''} ${isActive ? 'active' : ''}`;
+    card.dataset.date = dateKey;
+    
+    card.innerHTML = `
+      <span class="week-day-label">${dayOfWeekName}</span>
+      <span class="week-date-label">${dateNum}</span>
+      <span class="week-todo-badge">${todoCount}</span>
+    `;
+    
+    weeklyDaysEl.appendChild(card);
+  }
 }
 
 // Date 객체를 YYYY-MM-DD 키 형식 문자열로 변환하는 유틸리티
