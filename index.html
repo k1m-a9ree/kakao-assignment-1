@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Vanilla JS로 구현된 미니멀하고 직관적인 Todo 생산성 앱">
+  <title>Minimalist Todo App</title>
+  <!-- 구글 폰트(Outfit) 적용으로 모던한 타이포그래피 구현 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- 외부 스타일시트 연결 -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="background-glow"></div>
+  <div class="app-wrapper">
+    <!-- 메인 Todo 카드 컨테이너 -->
+    <main class="todo-card">
+      <!-- 헤더 영역: 로고/제목 및 오늘 날짜 표시 -->
+      <header class="todo-header">
+        <div class="header-main">
+          <span class="app-badge">Productivity</span>
+          <h1 class="app-title">Task Flow</h1>
+        </div>
+        <div class="header-date" id="current-date">--월 --일, ---요일</div>
+      </header>
+
+      <!-- 입력 영역: Todo 등록 폼 -->
+      <form id="todo-form" class="todo-form" novalidate>
+        <div class="input-group">
+          <input 
+            type="text" 
+            id="todo-input" 
+            placeholder="할 일을 입력하세요..." 
+            autocomplete="off"
+            maxlength="80"
+          >
+          <button type="submit" id="add-btn" class="btn-primary" aria-label="할 일 추가">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+        </div>
+        <!-- 비어있을 때 노출할 경고 안내 메시지 -->
+        <div id="validation-msg" class="validation-message" aria-live="polite">할 일을 입력해주세요.</div>
+      </form>
+
+      <!-- 목록 영역: Todo 리스트 -->
+      <section class="list-section">
+        <div class="list-header">
+          <span class="list-count" id="todo-counter">전체 0개</span>
+          <div class="filter-tabs" id="filter-tabs">
+            <button class="filter-btn active" data-filter="all">전체</button>
+            <button class="filter-btn" data-filter="active">진행 중</button>
+            <button class="filter-btn" data-filter="completed">완료</button>
+          </div>
+        </div>
+        <ul id="todo-list" class="todo-list">
+          <!-- JS를 통해 동적으로 Todo 항목이 렌더링됩니다. -->
+        </ul>
+        <!-- 목록이 빌 때 표시할 엠프티 스테이트 -->
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          </div>
+          <p class="empty-text">진행할 할 일이 없습니다.<br>오늘의 목표를 추가해보세요!</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 알림 메시지(토스트) 컨테이너 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- 비즈니스 로직 자바스크립트 연결 -->
+  <script src="app.js"></script>
+</body>
+</html>
