@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-primary: #672be0;
+  --color-primary-hover: #5320bb;
+  --color-primary-light: rgba(103, 43, 224, 0.06);
+  --color-primary-light-hover: rgba(103, 43, 224, 0.12);
+}
+
+body {
+  margin: 0;
+  font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
